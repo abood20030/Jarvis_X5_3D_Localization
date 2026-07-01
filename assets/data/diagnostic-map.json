@@ -1,0 +1,202 @@
+{
+  "P0301": {
+    "title": "Cylinder 1 Misfire",
+    "system": "Engine",
+    "component": "Cylinder 1",
+    "targetObject": "cylinder_1",
+    "zone": "Engine Bay",
+    "severity": "Medium",
+    "causes": [
+      "Faulty injector",
+      "Glow plug issue",
+      "Low compression",
+      "Fuel delivery issue",
+      "Wiring or connector problem"
+    ],
+    "safeChecks": [
+      "Check injector connector",
+      "Scan live misfire counter",
+      "Check glow plug circuit",
+      "Avoid hard driving if the engine shakes"
+    ]
+  },
+
+  "P0302": {
+    "title": "Cylinder 2 Misfire",
+    "system": "Engine",
+    "component": "Cylinder 2",
+    "targetObject": "cylinder_2",
+    "zone": "Engine Bay",
+    "severity": "Medium",
+    "causes": [
+      "Faulty injector",
+      "Glow plug issue",
+      "Low compression",
+      "Fuel delivery issue"
+    ],
+    "safeChecks": [
+      "Check injector connector",
+      "Scan live misfire counter",
+      "Check glow plug circuit"
+    ]
+  },
+
+  "P0303": {
+    "title": "Cylinder 3 Misfire",
+    "system": "Engine",
+    "component": "Cylinder 3",
+    "targetObject": "cylinder_3",
+    "zone": "Engine Bay",
+    "severity": "Medium",
+    "causes": [
+      "Faulty injector",
+      "Glow plug issue",
+      "Low compression",
+      "Fuel delivery issue"
+    ],
+    "safeChecks": [
+      "Check injector connector",
+      "Scan live misfire counter",
+      "Check glow plug circuit"
+    ]
+  },
+
+  "P0304": {
+    "title": "Cylinder 4 Misfire",
+    "system": "Engine",
+    "component": "Cylinder 4",
+    "targetObject": "cylinder_4",
+    "zone": "Engine Bay",
+    "severity": "Medium",
+    "causes": [
+      "Faulty injector",
+      "Glow plug issue",
+      "Low compression",
+      "Fuel delivery issue"
+    ],
+    "safeChecks": [
+      "Check injector connector",
+      "Scan live misfire counter",
+      "Check glow plug circuit"
+    ]
+  },
+
+  "P0299": {
+    "title": "Turbocharger Underboost",
+    "system": "Engine / Boost System",
+    "component": "Variable Geometry Turbocharger",
+    "targetObject": "turbocharger",
+    "zone": "Engine Bay",
+    "severity": "High",
+    "causes": [
+      "Boost leak",
+      "Turbo actuator problem",
+      "Vacuum control issue",
+      "Blocked intake or exhaust restriction"
+    ],
+    "safeChecks": [
+      "Check boost pipes",
+      "Check turbo actuator movement",
+      "Scan boost pressure live data"
+    ]
+  },
+
+  "P0401": {
+    "title": "EGR Flow Insufficient",
+    "system": "Emission / Intake System",
+    "component": "EGR Valve",
+    "targetObject": "egr_valve",
+    "zone": "Engine Bay",
+    "severity": "Medium",
+    "causes": [
+      "Blocked EGR valve",
+      "Carbon buildup",
+      "EGR cooler restriction",
+      "Sensor issue"
+    ],
+    "safeChecks": [
+      "Inspect EGR valve",
+      "Check for carbon buildup",
+      "Scan EGR command and feedback"
+    ]
+  },
+
+  "DPF": {
+    "title": "Diesel Particulate Filter Warning",
+    "system": "Exhaust / Emissions",
+    "component": "DPF",
+    "targetObject": "dpf",
+    "zone": "Underbody Exhaust",
+    "severity": "High",
+    "causes": [
+      "DPF soot overload",
+      "Failed regeneration",
+      "Exhaust temperature sensor issue",
+      "Pressure sensor issue"
+    ],
+    "safeChecks": [
+      "Check DPF soot level",
+      "Check differential pressure sensor",
+      "Avoid short repeated trips"
+    ]
+  },
+
+  "BATTERY": {
+    "title": "Battery / Electrical System",
+    "system": "Electrical",
+    "component": "12V Battery",
+    "targetObject": "battery",
+    "zone": "Rear Electrical Area",
+    "severity": "Medium",
+    "causes": [
+      "Weak battery",
+      "Charging system issue",
+      "Loose terminal",
+      "High parasitic drain"
+    ],
+    "safeChecks": [
+      "Measure battery voltage",
+      "Check alternator charging voltage",
+      "Inspect battery terminals"
+    ]
+  },
+
+  "FUSE BOX": {
+    "title": "Fuse Box Location",
+    "system": "Electrical",
+    "component": "Fuse Box",
+    "targetObject": "fuse_box",
+    "zone": "Electrical Area",
+    "severity": "Low",
+    "causes": [
+      "Blown fuse",
+      "Loose fuse connection",
+      "Circuit overload"
+    ],
+    "safeChecks": [
+      "Check related fuse",
+      "Do not replace with higher amp fuse",
+      "Inspect circuit if fuse blows again"
+    ]
+  },
+
+  "DDE": {
+    "title": "DDE Engine Control Module",
+    "system": "Engine Electronics",
+    "component": "DDE Module",
+    "targetObject": "dde_module",
+    "zone": "Engine Electronics Area",
+    "severity": "High",
+    "causes": [
+      "Wiring issue",
+      "Water ingress",
+      "Power supply problem",
+      "Communication fault"
+    ],
+    "safeChecks": [
+      "Scan control modules",
+      "Check power and ground",
+      "Inspect connectors"
+    ]
+  }
+}

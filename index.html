@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JARVIS X5 3D Diagnostic Localization</title>
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="viewer-shell" aria-label="3D diagnostic viewer">
+        <header class="topbar">
+          <div class="brand-block">
+            <span class="status-dot" aria-hidden="true"></span>
+            <div>
+              <p class="eyebrow">JARVIS X5</p>
+              <h1>3D Diagnostic Localization</h1>
+            </div>
+          </div>
+
+          <div class="controls">
+            <div class="view-toggle" aria-label="View mode">
+              <button id="fullViewBtn" class="mode-btn active" type="button">
+                Full X5 View
+              </button>
+              <button id="engineViewBtn" class="mode-btn" type="button">
+                Engine Diagnostic View
+              </button>
+              <button id="resetViewBtn" class="mode-btn ghost" type="button">
+                Reset View
+              </button>
+            </div>
+
+            <form id="diagnosticForm" class="diagnostic-search">
+              <label for="codeInput">Diagnostic code</label>
+              <div class="input-row">
+                <input
+                  id="codeInput"
+                  name="code"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="P0301, P0299, DPF, battery..."
+                />
+                <button type="submit">Locate</button>
+              </div>
+            </form>
+          </div>
+        </header>
+
+        <div class="stage">
+          <canvas id="viewerCanvas"></canvas>
+          <div id="loadingBanner" class="loading-banner">Initializing 3D systems...</div>
+          <div class="hud-readout" aria-hidden="true">
+            <span>CAN BUS</span>
+            <strong id="activeViewLabel">Full X5 View</strong>
+          </div>
+        </div>
+      </section>
+
+      <aside class="diagnostic-panel" aria-live="polite">
+        <div class="panel-header">
+          <p class="eyebrow">Diagnostic Result</p>
+          <h2 id="panelTitle">Awaiting input</h2>
+        </div>
+
+        <dl class="metric-grid">
+          <div>
+            <dt>System</dt>
+            <dd id="panelSystem">-</dd>
+          </div>
+          <div>
+            <dt>Component</dt>
+            <dd id="panelComponent">-</dd>
+          </div>
+          <div>
+            <dt>Zone</dt>
+            <dd id="panelZone">-</dd>
+          </div>
+          <div>
+            <dt>Severity</dt>
+            <dd id="panelSeverity" class="severity">-</dd>
+          </div>
+        </dl>
+
+        <section class="panel-section">
+          <h3>Likely Causes</h3>
+          <ul id="panelCauses">
+            <li>Enter a supported code to localize a component.</li>
+          </ul>
+        </section>
+
+        <section class="panel-section">
+          <h3>Safe Checks</h3>
+          <ul id="panelChecks">
+            <li>P0301, P0302, P0303, P0304, P0299, P0401, DPF, battery, fuse box, DDE.</li>
+          </ul>
+        </section>
+
+        <p id="panelMessage" class="panel-message"></p>
+      </aside>
+    </main>
+
+    <script type="module" src="assets/js/engine-viewer.js"></script>
+  </body>
+</html>
