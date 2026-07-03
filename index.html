@@ -8,8 +8,8 @@
     <script type="importmap">
       {
         "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+          "three": "./node_modules/three/build/three.module.js",
+          "three/addons/": "./node_modules/three/examples/jsm/"
         }
       }
     </script>
@@ -28,11 +28,14 @@
 
           <div class="controls">
             <div class="view-toggle" aria-label="View mode">
-              <button id="fullViewBtn" class="mode-btn active" type="button">
-                Full X5 View
-              </button>
               <button id="engineViewBtn" class="mode-btn" type="button">
-                Engine Diagnostic View
+                Component View
+              </button>
+              <button id="fullViewBtn" class="mode-btn active" type="button">
+                Vehicle Localization
+              </button>
+              <button id="bothViewBtn" class="mode-btn" type="button">
+                Show Both
               </button>
               <button id="resetViewBtn" class="mode-btn ghost" type="button">
                 Reset View
@@ -47,7 +50,7 @@
                   name="code"
                   type="text"
                   autocomplete="off"
-                  placeholder="P0301, P0299, DPF, battery..."
+                  placeholder="P0301, fuse box, ECU, DPF..."
                 />
                 <button type="submit">Locate</button>
               </div>
@@ -60,7 +63,7 @@
           <div id="loadingBanner" class="loading-banner">Initializing 3D systems...</div>
           <div class="hud-readout" aria-hidden="true">
             <span>CAN BUS</span>
-            <strong id="activeViewLabel">Full X5 View</strong>
+            <strong id="activeViewLabel">Vehicle Localization</strong>
           </div>
         </div>
       </section>
@@ -100,11 +103,19 @@
         <section class="panel-section">
           <h3>Safe Checks</h3>
           <ul id="panelChecks">
-            <li>P0301, P0302, P0303, P0304, P0299, P0401, DPF, battery, fuse box, DDE.</li>
+            <li>P0301, P0302, P0303, P0304, P0299, P0401, fuse box, battery, DPF, DDE, ECU, fuel pump, A/C compressor, cam shaft.</li>
           </ul>
         </section>
 
         <p id="panelMessage" class="panel-message"></p>
+
+        <section class="panel-section component-browser" aria-label="Component browser">
+          <div class="section-heading-row">
+            <h3>Component Browser</h3>
+            <span id="componentCount" class="component-count">0</span>
+          </div>
+          <div id="componentList" class="component-list"></div>
+        </section>
       </aside>
     </main>
 

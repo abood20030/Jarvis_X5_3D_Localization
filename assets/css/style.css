@@ -265,6 +265,29 @@ h1 {
   overflow-y: auto;
 }
 
+.section-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.section-heading-row h3 {
+  margin-bottom: 0;
+}
+
+.component-count {
+  min-width: 28px;
+  border: 1px solid rgba(49, 200, 255, 0.28);
+  padding: 3px 7px;
+  color: var(--blue);
+  background: rgba(4, 10, 26, 0.72);
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: center;
+}
+
 .panel-header {
   padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
@@ -349,6 +372,81 @@ li + li {
   color: var(--red);
 }
 
+.component-browser {
+  padding-bottom: 4px;
+}
+
+.component-list {
+  display: grid;
+  gap: 10px;
+}
+
+.component-card {
+  border: 1px solid rgba(104, 191, 255, 0.18);
+  background: rgba(4, 10, 26, 0.64);
+  padding: 10px;
+}
+
+.component-card.is-active {
+  border-color: rgba(255, 51, 95, 0.82);
+  box-shadow: 0 0 24px rgba(255, 51, 95, 0.12);
+}
+
+.component-card-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.component-card h4 {
+  margin: 0;
+  color: #f4fbff;
+  font-size: 0.94rem;
+  line-height: 1.2;
+}
+
+.component-category {
+  color: var(--blue);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.component-use {
+  margin: 7px 0 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.component-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.component-actions button {
+  min-height: 34px;
+  border: 1px solid rgba(49, 200, 255, 0.28);
+  color: var(--text);
+  background: rgba(15, 24, 54, 0.82);
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.component-actions button:hover {
+  border-color: rgba(237, 246, 255, 0.72);
+  background: rgba(22, 42, 84, 0.9);
+}
+
+.component-actions button:last-child {
+  border-color: rgba(255, 51, 95, 0.34);
+  color: #ffe6ec;
+}
+
 @media (max-width: 1080px) {
   body {
     overflow: auto;
@@ -391,7 +489,8 @@ li + li {
 
   .view-toggle,
   .input-row,
-  .metric-grid {
+  .metric-grid,
+  .component-actions {
     grid-template-columns: 1fr;
   }
 

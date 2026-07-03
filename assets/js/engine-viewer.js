@@ -1,15 +1,25 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { COMPONENT_MODELS } from "../../data/componentModels.js";
+import { VEHICLE_HOTSPOTS } from "../../data/vehicleLocalizationMap.js";
+
+const MODEL_BASE_PATH = "assets/models/engine/";
+const VEHICLE_MODEL_PATH = "assets/models/BMW_X5_F15.glb";
+const HIGHLIGHT_COLOR = 0xff2d5f;
+const NORMAL_MARKER_COLOR = 0x31c8ff;
 
 const canvas = document.querySelector("#viewerCanvas");
 const loadingBanner = document.querySelector("#loadingBanner");
 const activeViewLabel = document.querySelector("#activeViewLabel");
-const fullViewBtn = document.querySelector("#fullViewBtn");
-const engineViewBtn = document.querySelector("#engineViewBtn");
+const vehicleViewBtn = document.querySelector("#fullViewBtn");
+const componentViewBtn = document.querySelector("#engineViewBtn");
+const bothViewBtn = document.querySelector("#bothViewBtn");
 const resetViewBtn = document.querySelector("#resetViewBtn");
 const diagnosticForm = document.querySelector("#diagnosticForm");
 const codeInput = document.querySelector("#codeInput");
+const componentList = document.querySelector("#componentList");
+const componentCount = document.querySelector("#componentCount");
 
 const panel = {
   title: document.querySelector("#panelTitle"),
@@ -20,6 +30,109 @@ const panel = {
   causes: document.querySelector("#panelCauses"),
   checks: document.querySelector("#panelChecks"),
   message: document.querySelector("#panelMessage"),
+};
+
+const diagnosticTargets = {
+  P0301: {
+    cylinderIndex: 1,
+    locatorIds: ["cylinder_1", "injector_1", "cylinder_1_bore"],
+    componentIds: ["cylinder_head", "fuel_rail_injectors", "engine_block", "pistons_crankshaft"],
+    labels: ["Cylinder 1", "Injector 1", "Cylinder 1 Bore"],
+    lowerBlockTarget: true,
+  },
+  P0302: {
+    cylinderIndex: 2,
+    locatorIds: ["cylinder_2", "injector_2", "cylinder_2_bore"],
+    componentIds: ["cylinder_head", "fuel_rail_injectors", "engine_block", "pistons_crankshaft"],
+    labels: ["Cylinder 2", "Injector 2", "Cylinder 2 Bore"],
+    lowerBlockTarget: true,
+  },
+  P0303: {
+    cylinderIndex: 3,
+    locatorIds: ["cylinder_3", "injector_3", "cylinder_3_bore"],
+    componentIds: ["cylinder_head", "fuel_rail_injectors", "engine_block", "pistons_crankshaft"],
+    labels: ["Cylinder 3", "Injector 3", "Cylinder 3 Bore"],
+    lowerBlockTarget: true,
+  },
+  P0304: {
+    cylinderIndex: 4,
+    locatorIds: ["cylinder_4", "injector_4", "cylinder_4_bore"],
+    componentIds: ["cylinder_head", "fuel_rail_injectors", "engine_block", "pistons_crankshaft"],
+    labels: ["Cylinder 4", "Injector 4", "Cylinder 4 Bore"],
+    lowerBlockTarget: true,
+  },
+  P0299: {
+    locatorIds: ["turbocharger"],
+    componentIds: ["turbo"],
+    labels: ["Turbocharger"],
+  },
+  P0401: {
+    locatorIds: ["egr_valve"],
+    componentIds: ["intake_manifold"],
+    labels: ["EGR / Intake Flow"],
+  },
+  DPF: {
+    locatorIds: ["dpf"],
+    componentIds: ["dpf_locator", "turbo"],
+    vehicleLocationIds: ["underbody_dpf_exhaust_filter"],
+    labels: ["DPF / Exhaust Filter"],
+  },
+  BATTERY: {
+    locatorIds: ["battery"],
+    componentIds: ["battery", "alternator"],
+    vehicleLocationIds: ["battery_approx"],
+    labels: ["Battery"],
+  },
+  "FUSE BOX": {
+    locatorIds: ["fuse_box"],
+    componentIds: ["fuse_box"],
+    vehicleLocationIds: [
+      "fuse_relay_13",
+      "fuse_relay_12",
+      "fuse_relay_7",
+      "fuse_relay_4",
+      "fuse_relay_3",
+      "fuse_relay_2",
+      "fuse_relay_5",
+      "fuse_relay_6",
+      "fuse_relay_8",
+      "fuse_relay_9",
+      "fuse_relay_10",
+      "fuse_relay_1",
+      "fuse_relay_11",
+    ],
+    labels: ["Fuse Box"],
+  },
+  DDE: {
+    locatorIds: ["dde_module"],
+    componentIds: ["dde_module"],
+    vehicleLocationIds: ["control_unit_e1"],
+    labels: ["DDE / Engine ECU"],
+  },
+};
+
+const engineLocators = {
+  cylinder_1: new THREE.Vector3(-0.92, 0.58, 0.22),
+  cylinder_2: new THREE.Vector3(-0.32, 0.58, 0.22),
+  cylinder_3: new THREE.Vector3(0.32, 0.58, 0.22),
+  cylinder_4: new THREE.Vector3(0.92, 0.58, 0.22),
+  cylinder_1_bore: new THREE.Vector3(-0.92, -1.48, 0.22),
+  cylinder_2_bore: new THREE.Vector3(-0.32, -1.48, 0.22),
+  cylinder_3_bore: new THREE.Vector3(0.32, -1.48, 0.22),
+  cylinder_4_bore: new THREE.Vector3(0.92, -1.48, 0.22),
+  injector_1: new THREE.Vector3(-0.92, 1.45, 0.35),
+  injector_2: new THREE.Vector3(-0.32, 1.45, 0.35),
+  injector_3: new THREE.Vector3(0.32, 1.45, 0.35),
+  injector_4: new THREE.Vector3(0.92, 1.45, 0.35),
+  turbocharger: new THREE.Vector3(-3.85, 0.42, 0.08),
+  egr_valve: new THREE.Vector3(-1.62, 2.12, 0.58),
+  dpf: new THREE.Vector3(-4.75, -0.42, -1.56),
+  battery: new THREE.Vector3(-5.05, -0.86, 1.72),
+  fuse_box: new THREE.Vector3(-5.0, -0.02, 2.14),
+  dde_module: new THREE.Vector3(5.12, -0.18, 1.46),
+  fuel_pump: new THREE.Vector3(1.45, 2.05, -0.52),
+  ac_compressor: new THREE.Vector3(4.65, -2.38, -0.28),
+  cam_shafts: new THREE.Vector3(2.05, 1.34, 0.42),
 };
 
 const scene = new THREE.Scene();
@@ -37,86 +150,94 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.16;
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
-controls.maxDistance = 36;
+controls.maxDistance = 38;
 controls.minDistance = 2.2;
 controls.target.set(0, 1, 0);
 
-const targetRegistry = new Map();
-const highlightedMeshes = [];
-const floatingParts = [];
+const loader = new GLTFLoader();
 const diagnosticMap = {};
-let marker = null;
-let markerLabel = null;
+const enginePartRegistry = new Map();
+const vehicleHotspotRegistry = new Map();
+const enginePartLoadPromises = new Map();
+const floatingParts = [];
+const highlightedMeshes = [];
+const activeVehicleHotspotIds = new Set();
+
+let diagnosticMarker = null;
 let scanRing = null;
 let cameraTween = null;
-let activeView = "full";
+let activeView = "vehicle";
+let engineLoaded = false;
+let vehicleLoaded = false;
+let engineLoadPromise = null;
+let vehicleLoadPromise = null;
+let baseEngineScale = 1;
+let activeComponentId = null;
 
 const fullX5Group = new THREE.Group();
-fullX5Group.name = "full_x5_view";
+fullX5Group.name = "vehicle_localization_group";
 scene.add(fullX5Group);
 
-const b47ExplodedEngine = new THREE.Group();
-b47ExplodedEngine.name = "b47ExplodedEngine";
-b47ExplodedEngine.visible = false;
-scene.add(b47ExplodedEngine);
+const vehicleHotspotGroup = new THREE.Group();
+vehicleHotspotGroup.name = "vehicle_hotspot_group";
+fullX5Group.add(vehicleHotspotGroup);
 
-const diagnosticTargetsByCode = {
-  P0301: ["cylinder_1", "injector_1"],
-  P0302: ["cylinder_2", "injector_2"],
-  P0303: ["cylinder_3", "injector_3"],
-  P0304: ["cylinder_4", "injector_4"],
-  P0299: ["turbocharger"],
-  P0401: ["egr_valve"],
-  DPF: ["dpf"],
-  BATTERY: ["battery"],
-  "FUSE BOX": ["fuse_box"],
-  DDE: ["dde_module"],
-};
+const realisticEngineGroup = new THREE.Group();
+realisticEngineGroup.name = "realisticEngineGroup";
+realisticEngineGroup.visible = false;
+scene.add(realisticEngineGroup);
+window.__JARVIS_ENGINE_GROUP_NAME = realisticEngineGroup.name;
 
 initLights();
-createB47ExplodedEngine();
 createFloorGrid();
 loadDiagnosticMap();
+renderComponentList();
+createVehicleHotspots();
 loadVehicleModel();
-setView("full");
+setView("vehicle");
 resizeRenderer();
 animate();
 
-fullViewBtn.addEventListener("click", () => setView("full"));
-engineViewBtn.addEventListener("click", () => setView("engine"));
+vehicleViewBtn?.addEventListener("click", () => setView("vehicle"));
+componentViewBtn?.addEventListener("click", () => setView("component"));
+bothViewBtn?.addEventListener("click", () => setView("both"));
 resetViewBtn?.addEventListener("click", resetActiveView);
 window.addEventListener("resize", resizeRenderer);
 
-diagnosticForm.addEventListener("submit", (event) => {
+diagnosticForm?.addEventListener("submit", (event) => {
   event.preventDefault();
-  const code = normalizeCode(codeInput.value);
-  if (!code) return;
-  locateDiagnosticCode(code);
+  const query = codeInput.value.trim();
+  if (!query) return;
+  locateQuery(query);
 });
 
 function initLights() {
-  scene.add(new THREE.HemisphereLight(0x9bdcff, 0x090611, 1.7));
+  scene.add(new THREE.HemisphereLight(0x9bdcff, 0x090611, 1.9));
 
-  const key = new THREE.DirectionalLight(0xffffff, 2.2);
-  key.position.set(6, 8, 5);
+  const key = new THREE.DirectionalLight(0xffffff, 2.75);
+  key.position.set(6, 9, 5);
   scene.add(key);
 
-  const rimBlue = new THREE.PointLight(0x2fd2ff, 3.8, 22);
+  const fill = new THREE.DirectionalLight(0x8fdfff, 1.45);
+  fill.position.set(-7, 4, -5);
+  scene.add(fill);
+
+  const rimBlue = new THREE.PointLight(0x2fd2ff, 4.4, 24);
   rimBlue.position.set(-5, 4, -4);
   scene.add(rimBlue);
 
-  const rimViolet = new THREE.PointLight(0x8e65ff, 3, 22);
+  const rimViolet = new THREE.PointLight(0x8e65ff, 2.5, 22);
   rimViolet.position.set(6, 3, -2);
   scene.add(rimViolet);
 }
 
 function createFloorGrid() {
-  const grid = new THREE.GridHelper(30, 30, 0x31c8ff, 0x182b5a);
+  const grid = new THREE.GridHelper(32, 32, 0x31c8ff, 0x182b5a);
   grid.position.y = -0.05;
   grid.material.transparent = true;
   grid.material.opacity = 0.24;
@@ -124,8 +245,6 @@ function createFloorGrid() {
 }
 
 async function loadDiagnosticMap() {
-  // Primary path matches the requested prototype structure; the fallback supports
-  // the current project layout if the data file is not yet mirrored into assets.
   const paths = ["assets/data/diagnostic-map.json", "data/diagnostic-map.json"];
 
   for (const path of paths) {
@@ -143,24 +262,85 @@ async function loadDiagnosticMap() {
   setPanelMessage("Diagnostic map could not be loaded.", true);
 }
 
-function loadVehicleModel() {
-  const loader = new GLTFLoader();
+function renderComponentList() {
+  if (!componentList) return;
+  componentCount.textContent = String(COMPONENT_MODELS.length);
+  componentList.replaceChildren();
 
-  loader.load(
-    "assets/models/BMW_X5_F15.glb",
-    (gltf) => {
-      const vehicle = gltf.scene;
-      vehicle.name = "BMW_X5_F15";
-      fullX5Group.add(vehicle);
-      normalizeModelToView(vehicle, 7.4);
-      loadingBanner.classList.add("hidden");
-    },
-    undefined,
-    (error) => {
-      console.error("BMW X5 GLB load failed", error);
-      loadingBanner.textContent = "BMW X5 model failed to load.";
-    },
-  );
+  COMPONENT_MODELS.forEach((component) => {
+    const card = document.createElement("article");
+    card.className = "component-card";
+    card.dataset.componentId = component.id;
+
+    const header = document.createElement("div");
+    header.className = "component-card-header";
+
+    const title = document.createElement("h4");
+    title.textContent = component.label;
+
+    const category = document.createElement("span");
+    category.className = "component-category";
+    category.textContent = component.category;
+
+    const use = document.createElement("p");
+    use.className = "component-use";
+    use.textContent = component.diagnosticUse;
+
+    const actions = document.createElement("div");
+    actions.className = "component-actions";
+
+    const focusButton = document.createElement("button");
+    focusButton.type = "button";
+    focusButton.textContent = "Focus Part";
+    focusButton.addEventListener("click", () => locateComponent(component.id, { mode: "component" }));
+
+    const vehicleButton = document.createElement("button");
+    vehicleButton.type = "button";
+    vehicleButton.textContent = "Locate on Vehicle";
+    vehicleButton.addEventListener("click", () => locateComponent(component.id, { mode: "vehicle" }));
+
+    header.append(title, category);
+    actions.append(focusButton, vehicleButton);
+    card.append(header, use, actions);
+    componentList.append(card);
+  });
+}
+
+function updateComponentListSelection(componentId) {
+  window.__JARVIS_ACTIVE_COMPONENT_ID = componentId;
+  document.querySelectorAll(".component-card").forEach((card) => {
+    card.classList.toggle("is-active", card.dataset.componentId === componentId);
+  });
+}
+
+function loadVehicleModel() {
+  if (vehicleLoadPromise) return vehicleLoadPromise;
+
+  vehicleLoadPromise = new Promise((resolve) => {
+    loader.load(
+      VEHICLE_MODEL_PATH,
+      (gltf) => {
+        const vehicle = gltf.scene;
+        vehicle.name = "BMW_X5_F15";
+        fullX5Group.add(vehicle);
+        normalizeModelToView(vehicle, 7.4);
+        vehicleLoaded = true;
+        window.__JARVIS_VEHICLE_READY = true;
+        if (activeView === "vehicle" || activeView === "both") {
+          loadingBanner.classList.add("hidden");
+        }
+        resolve(vehicle);
+      },
+      undefined,
+      (error) => {
+        console.error(`GLB load failed: ${VEHICLE_MODEL_PATH}`, error);
+        loadingBanner.textContent = "BMW X5 model failed to load.";
+        resolve(null);
+      },
+    );
+  });
+
+  return vehicleLoadPromise;
 }
 
 function normalizeModelToView(model, targetSize) {
@@ -176,406 +356,138 @@ function normalizeModelToView(model, targetSize) {
   model.position.y -= scaledBox.min.y;
 }
 
-function createB47ExplodedEngine() {
-  targetRegistry.clear();
-  floatingParts.length = 0;
-
-  const materials = {
-    block: makeDiagnosticMaterial(0x242a31, 0x07344a, 0.86, 0.34),
-    head: makeDiagnosticMaterial(0x414a55, 0x0b4058, 0.78, 0.32),
-    dark: makeDiagnosticMaterial(0x151a21, 0x062635, 0.72, 0.4),
-    bronze: makeDiagnosticMaterial(0xb98538, 0x382408, 0.82, 0.3),
-    silver: makeDiagnosticMaterial(0xb5c1cc, 0x153c52, 0.86, 0.26),
-    exhaust: makeDiagnosticMaterial(0x6f7881, 0x102f40, 0.8, 0.34),
-    electric: makeDiagnosticMaterial(0x203d63, 0x064c73, 0.64, 0.38),
-    radiator: makeDiagnosticMaterial(0x1c2733, 0x07536c, 0.68, 0.45),
-    rubber: makeDiagnosticMaterial(0x090c11, 0x02131f, 0.55, 0.5),
-    blackVoid: makeDiagnosticMaterial(0x03070c, 0x000000, 0.2, 0.72),
-    cyanGlass: new THREE.MeshBasicMaterial({
-      color: 0x35dcff,
-      transparent: true,
-      opacity: 0.24,
-      depthWrite: false,
-    }),
-  };
-
-  // Position adjustment guide:
-  // - X spreads components left/right across the exploded presentation.
-  // - Y controls vertical separation between block, head, injectors, and labels.
-  // - Z separates intake/front diagnostic boxes from exhaust/rear components.
-  const positions = {
-    engine_block: new THREE.Vector3(0, 1.05, 0),
-    cylinder_head: new THREE.Vector3(0, 2.18, 0),
-    fuel_rail: new THREE.Vector3(0, 3.28, 0.2),
-    intake_manifold: new THREE.Vector3(-3.2, 2.0, 1.15),
-    exhaust_manifold: new THREE.Vector3(3.05, 1.75, -1.15),
-    turbocharger: new THREE.Vector3(4.35, 2.15, -1.3),
-    egr_valve: new THREE.Vector3(-3.95, 2.42, 0.2),
-    dpf: new THREE.Vector3(5.45, 1.05, -2.35),
-    scr_catalyst: new THREE.Vector3(7.2, 1.05, -2.35),
-    battery: new THREE.Vector3(-4.55, 0.78, 2.3),
-    fuse_box: new THREE.Vector3(-3.05, 0.9, 2.75),
-    dde_module: new THREE.Vector3(3.3, 0.86, 2.55),
-    radiator: new THREE.Vector3(0, 1.52, 3.25),
-    fan: new THREE.Vector3(0, 1.55, 2.72),
-  };
-
-  const block = new THREE.Group();
-  block.name = "engine_block";
-  addBeveledBox(block, [4.6, 1.1, 1.72], 0.12, materials.block, "beveled_block_case");
-  addBox(block, [4.05, 0.08, 1.28], materials.dark, "crankcase_shadow", [0, -0.59, 0]);
-  addBox(block, [4.34, 0.1, 0.12], materials.silver, "upper_gasket_front", [0, 0.58, 0.78]);
-  addBox(block, [4.34, 0.1, 0.12], materials.silver, "upper_gasket_rear", [0, 0.58, -0.78]);
-  for (let rib = -1.85; rib <= 1.86; rib += 0.62) {
-    addBox(block, [0.06, 0.82, 0.08], materials.silver, "block_side_rib", [rib, -0.05, 0.92]);
-    addBox(block, [0.06, 0.82, 0.08], materials.silver, "block_side_rib", [rib, -0.05, -0.92]);
+async function ensureRealisticEnginePartsLoaded() {
+  if (engineLoaded) return;
+  if (!engineLoadPromise) {
+    engineLoadPromise = loadRealisticEngineParts();
   }
-  block.position.copy(positions.engine_block);
-  addComponent(block, true, 0.025, 0.2);
+  await engineLoadPromise;
+}
 
-  const head = new THREE.Group();
-  head.name = "cylinder_head";
-  addBeveledBox(head, [4.8, 0.5, 1.42], 0.08, materials.head, "beveled_head_body");
-  addBox(head, [4.25, 0.08, 1.1], materials.dark, "cam_cover_gap", [0, 0.31, 0]);
-  addBox(head, [4.45, 0.07, 0.18], materials.silver, "cam_cover_rail_front", [0, 0.36, 0.48]);
-  addBox(head, [4.45, 0.07, 0.18], materials.silver, "cam_cover_rail_rear", [0, 0.36, -0.48]);
-  head.position.copy(positions.cylinder_head);
-  addComponent(head, true, 0.045, 0.9);
-  addConnection(positions.engine_block, positions.cylinder_head);
-
-  const cylinderXs = [-1.65, -0.55, 0.55, 1.65];
-  cylinderXs.forEach((x) => {
-    const bore = addCylinder(block, 0.34, 0.34, 0.055, 56, materials.blackVoid, "cylinder_bore", [x, 0.61, 0]);
-    const boreLip = addTorus(block, 0.36, 0.018, materials.silver, "machined_bore_lip", [x, 0.645, 0]);
-    boreLip.rotation.x = Math.PI / 2;
-    addBoltCircle(block, [x, 0.66, 0], 0.52, 6, materials.silver);
-  });
-
-  cylinderXs.forEach((x, index) => {
-    const number = index + 1;
-    const cylinder = new THREE.Group();
-    cylinder.name = `cylinder_${number}`;
-    const sleeve = addCylinder(cylinder, 0.36, 0.36, 0.84, 56, materials.dark, "cylinder_sleeve");
-    sleeve.rotation.x = Math.PI / 2;
-    const linerGlow = addTorus(cylinder, 0.37, 0.014, materials.cyanGlass, "cylinder_hologram_lip");
-    linerGlow.rotation.x = Math.PI / 2;
-    const piston = addCylinder(cylinder, 0.27, 0.27, 0.22, 48, materials.silver, "piston_crown", [0, 0.03, 0]);
-    piston.rotation.x = Math.PI / 2;
-    addCylinder(cylinder, 0.18, 0.18, 0.12, 32, materials.blackVoid, "piston_bowl", [0, 0.16, 0]);
-    cylinder.position.set(x, 1.76, 0);
-    addComponent(cylinder, true, 0.06, 1.4 + index);
-    addLabel(`Cylinder ${number}`, [x, 2.18, -0.82], 0.72);
-    addConnection(new THREE.Vector3(x, 1.12, 0), cylinder.position);
-
-    const injector = new THREE.Group();
-    injector.name = `injector_${number}`;
-    addCylinder(injector, 0.09, 0.11, 0.24, 24, materials.bronze, "injector_solenoid", [0, 0.28, 0]);
-    addCylinder(injector, 0.055, 0.07, 0.58, 24, materials.bronze, "injector_body", [0, -0.12, 0]);
-    addCylinder(injector, 0.018, 0.032, 0.42, 18, materials.silver, "thin_nozzle", [0, -0.62, 0]);
-    injector.position.set(x, 2.88, 0.03);
-    addComponent(injector, true, 0.055, 2.1 + index);
-    addConnection(cylinder.position, injector.position);
-  });
-
-  const fuelRail = new THREE.Group();
-  fuelRail.name = "fuel_rail";
-  const railTube = addCylinder(fuelRail, 0.105, 0.105, 4.45, 40, materials.bronze, "polished_rail_tube");
-  railTube.rotation.z = Math.PI / 2;
-  cylinderXs.forEach((x) => {
-    addCylinder(fuelRail, 0.04, 0.04, 0.48, 18, materials.bronze, "rail_drop_line", [x, -0.28, 0]);
-    addCylinder(fuelRail, 0.055, 0.055, 0.14, 18, materials.silver, "rail_coupler", [x, -0.52, 0]);
-  });
-  fuelRail.position.copy(positions.fuel_rail);
-  addComponent(fuelRail, true, 0.04, 0.1);
-  addLabel("Injectors", [0, 3.35, -0.9], 0.86);
-  addLabel("Fuel Rail", [0, 3.72, 0.28], 0.78);
-
-  const intake = new THREE.Group();
-  intake.name = "intake_manifold";
-  addBeveledBox(intake, [1.55, 0.5, 0.5], 0.08, materials.dark, "intake_plenum");
-  const throttle = addCylinder(intake, 0.22, 0.22, 0.32, 32, materials.silver, "throttle_body", [-0.98, 0.02, 0.02]);
-  throttle.rotation.z = Math.PI / 2;
-  cylinderXs.forEach((x, index) => {
-    const runner = addCylinder(intake, 0.075, 0.11, 1.04, 22, materials.dark, "intake_runner", [index * 0.31 - 0.46, -0.24, -0.46]);
-    runner.rotation.x = Math.PI / 2;
-  });
-  intake.position.copy(positions.intake_manifold);
-  addComponent(intake, true, 0.055, 2.6);
-  addLabel("Intake Manifold", [-3.2, 2.78, 1.16], 0.84);
-  addLabel("EGR Valve", [-4.1, 3.05, 0.28], 0.72);
-
-  const exhaust = new THREE.Group();
-  exhaust.name = "exhaust_manifold";
-  const collector = addCylinder(exhaust, 0.16, 0.2, 1.22, 28, materials.exhaust, "exhaust_collector");
-  collector.rotation.z = Math.PI / 2;
-  cylinderXs.forEach((x, index) => {
-    const runner = addCylinder(exhaust, 0.06, 0.085, 0.84, 22, materials.exhaust, "exhaust_runner", [index * 0.26 - 0.39, -0.1, 0.38]);
-    runner.rotation.x = Math.PI / 2;
-  });
-  exhaust.position.copy(positions.exhaust_manifold);
-  addComponent(exhaust, true, 0.045, 3.4);
-  addLabel("Exhaust Manifold", [3.05, 2.3, -1.16], 0.92);
-
-  const turbo = new THREE.Group();
-  turbo.name = "turbocharger";
-  const compressor = addTorus(turbo, 0.4, 0.14, materials.silver, "compressor_housing");
-  compressor.rotation.y = Math.PI / 2;
-  const turbine = addTorus(turbo, 0.31, 0.11, materials.exhaust, "turbine_housing", [0.52, 0, 0]);
-  turbine.rotation.y = Math.PI / 2;
-  const core = addCylinder(turbo, 0.12, 0.12, 0.6, 32, materials.silver, "turbo_core", [0.26, 0, 0]);
-  core.rotation.z = Math.PI / 2;
-  addTurboWheel(turbo, [-0.02, 0, 0], materials.dark);
-  addTurboWheel(turbo, [0.54, 0, 0], materials.dark);
-  const outlet = addCylinder(turbo, 0.11, 0.14, 0.52, 28, materials.silver, "compressor_outlet", [-0.35, 0.32, 0]);
-  outlet.rotation.x = Math.PI / 2;
-  turbo.position.copy(positions.turbocharger);
-  addComponent(turbo, true, 0.08, 4.1);
-  addLabel("Turbocharger", [4.4, 2.92, -1.28], 0.82);
-  addConnection(positions.exhaust_manifold, positions.turbocharger);
-
-  const egr = new THREE.Group();
-  egr.name = "egr_valve";
-  addBeveledBox(egr, [0.56, 0.44, 0.48], 0.07, materials.silver, "egr_body");
-  addCylinder(egr, 0.2, 0.2, 0.2, 32, materials.electric, "egr_actuator", [0, 0.35, 0]);
-  const egrPipe = addCylinder(egr, 0.07, 0.07, 0.72, 20, materials.exhaust, "egr_pipe", [0.43, 0.02, 0]);
-  egrPipe.rotation.z = Math.PI / 2;
-  egr.position.copy(positions.egr_valve);
-  addComponent(egr, true, 0.07, 4.7);
-  addConnection(positions.intake_manifold, positions.egr_valve);
-
-  const dpf = createExhaustCan("dpf", materials.silver, 1.55, 0.3);
-  dpf.position.copy(positions.dpf);
-  addComponent(dpf, true, 0.04, 1.8);
-  addLabel("DPF", [5.45, 1.72, -2.35], 0.62);
-  addConnection(positions.turbocharger, positions.dpf);
-
-  const scr = createExhaustCan("scr_catalyst", materials.silver, 1.75, 0.32);
-  scr.position.copy(positions.scr_catalyst);
-  addComponent(scr, true, 0.04, 2.3);
-  addLabel("SCR Catalyst", [7.2, 1.76, -2.35], 0.78);
-  addConnection(positions.dpf, positions.scr_catalyst);
-
-  const battery = new THREE.Group();
-  battery.name = "battery";
-  addBeveledBox(battery, [0.95, 0.52, 0.66], 0.06, materials.dark, "battery_case");
-  addBox(battery, [0.7, 0.03, 0.44], materials.electric, "battery_top_plate", [0, 0.29, 0]);
-  addBox(battery, [0.14, 0.08, 0.14], materials.bronze, "positive_terminal", [-0.28, 0.31, 0.18]);
-  addBox(battery, [0.14, 0.08, 0.14], materials.silver, "negative_terminal", [0.28, 0.31, 0.18]);
-  battery.position.copy(positions.battery);
-  addComponent(battery, true, 0.04, 5.1);
-  addLabel("Battery", [-4.55, 1.48, 2.3], 0.66);
-
-  const fuseBox = new THREE.Group();
-  fuseBox.name = "fuse_box";
-  addBeveledBox(fuseBox, [0.92, 0.36, 0.72], 0.05, materials.electric, "fuse_base");
-  addBox(fuseBox, [0.72, 0.07, 0.52], materials.silver, "fuse_lid", [0, 0.24, 0]);
-  for (let slot = -0.24; slot <= 0.25; slot += 0.16) {
-    addBox(fuseBox, [0.06, 0.03, 0.34], materials.bronze, "fuse_slot", [slot, 0.31, 0]);
-  }
-  fuseBox.position.copy(positions.fuse_box);
-  addComponent(fuseBox, true, 0.045, 5.8);
-  addLabel("Fuse Box", [-3.05, 1.48, 2.75], 0.68);
-
-  const dde = new THREE.Group();
-  dde.name = "dde_module";
-  addBeveledBox(dde, [1.08, 0.26, 0.76], 0.05, materials.electric, "dde_case");
-  addBox(dde, [0.18, 0.16, 0.64], materials.bronze, "dde_connector", [0.65, 0, 0]);
-  addBox(dde, [0.7, 0.035, 0.5], materials.silver, "dde_heat_sink", [-0.08, 0.17, 0]);
-  dde.position.copy(positions.dde_module);
-  addComponent(dde, true, 0.045, 6.3);
-  addLabel("DDE Module", [3.3, 1.42, 2.55], 0.72);
-
-  const radiator = new THREE.Group();
-  radiator.name = "radiator";
-  addBeveledBox(radiator, [2.9, 1.45, 0.18], 0.06, materials.radiator, "radiator_core");
-  for (let i = -5; i <= 5; i += 1) {
-    addBox(radiator, [0.03, 1.32, 0.03], materials.silver, "radiator_fin", [i * 0.22, 0, -0.12]);
-  }
-  radiator.position.copy(positions.radiator);
-  addComponent(radiator, true, 0.025, 1.1);
-  addLabel("Radiator", [0, 2.45, 3.25], 0.72);
-
-  const fan = new THREE.Group();
-  fan.name = "fan";
-  const hub = addCylinder(fan, 0.18, 0.18, 0.14, 32, materials.silver, "fan_hub");
-  hub.rotation.x = Math.PI / 2;
-  for (let i = 0; i < 8; i += 1) {
-    const angle = (i * Math.PI) / 4;
-    const blade = addBox(fan, [0.16, 0.46, 0.035], materials.rubber, "fan_blade", [
-      Math.sin(angle) * 0.33,
-      Math.cos(angle) * 0.33,
-      0,
-    ]);
-    blade.rotation.z = -angle;
-  }
-  fan.position.copy(positions.fan);
-  addComponent(fan, true, 0.04, 3.1);
-  addLabel("Fan", [0, 2.25, 2.72], 0.52);
+async function loadRealisticEngineParts() {
+  window.__JARVIS_PRIMITIVE_REMOVED = true;
+  loadingBanner.classList.remove("hidden");
+  loadingBanner.textContent = "Loading realistic B47 engine parts...";
 
   createHologramRings();
-  console.log("Engine hologram improved");
+
+  await Promise.all(COMPONENT_MODELS.map((component) => ensureEnginePartLoaded(component.id)));
+  scaleRealisticEngineGroupToFit();
+  engineLoaded = true;
+  window.__JARVIS_ENGINE_READY = true;
+  window.__JARVIS_ENGINE_PART_COUNT = enginePartRegistry.size;
+  applyGroupLayout();
+  console.log(`Realistic GLB engine parts loaded: ${enginePartRegistry.size}/${COMPONENT_MODELS.length}`);
+  if (activeView === "component" || activeView === "both") loadingBanner.classList.add("hidden");
 }
 
-function createExhaustCan(name, material, length, radius) {
-  const group = new THREE.Group();
-  group.name = name;
+function ensureEnginePartLoaded(componentId) {
+  const existing = enginePartRegistry.get(componentId);
+  if (existing) return Promise.resolve(existing);
 
-  const body = addCylinder(group, radius, radius, length, 48, material, `${name}_body`);
-  body.rotation.z = Math.PI / 2;
+  const config = COMPONENT_MODELS.find((component) => component.id === componentId);
+  if (!config) return Promise.resolve(null);
 
-  const inlet = addCylinder(group, radius * 0.42, radius * 0.42, 0.52, 24, material, `${name}_inlet`, [-length / 2 - 0.34, 0, 0]);
-  inlet.rotation.z = Math.PI / 2;
-
-  const outlet = addCylinder(group, radius * 0.42, radius * 0.42, 0.52, 24, material, `${name}_outlet`, [length / 2 + 0.34, 0, 0]);
-  outlet.rotation.z = Math.PI / 2;
-
-  return group;
-}
-
-function addComponent(object, register, floatAmplitude, floatPhase) {
-  b47ExplodedEngine.add(object);
-  if (register) registerDiagnosticObject(object.name, object);
-  object.userData.basePosition = object.position.clone();
-  object.userData.floatAmplitude = floatAmplitude;
-  object.userData.floatPhase = floatPhase;
-  floatingParts.push(object);
-}
-
-function addBeveledBox(parent, size, radius, material, name, position = [0, 0, 0]) {
-  const [width, height, depth] = size;
-  const halfWidth = width / 2;
-  const halfHeight = height / 2;
-  const safeRadius = Math.min(radius, halfWidth - 0.01, halfHeight - 0.01);
-  const shape = new THREE.Shape();
-
-  shape.moveTo(-halfWidth + safeRadius, -halfHeight);
-  shape.lineTo(halfWidth - safeRadius, -halfHeight);
-  shape.quadraticCurveTo(halfWidth, -halfHeight, halfWidth, -halfHeight + safeRadius);
-  shape.lineTo(halfWidth, halfHeight - safeRadius);
-  shape.quadraticCurveTo(halfWidth, halfHeight, halfWidth - safeRadius, halfHeight);
-  shape.lineTo(-halfWidth + safeRadius, halfHeight);
-  shape.quadraticCurveTo(-halfWidth, halfHeight, -halfWidth, halfHeight - safeRadius);
-  shape.lineTo(-halfWidth, -halfHeight + safeRadius);
-  shape.quadraticCurveTo(-halfWidth, -halfHeight, -halfWidth + safeRadius, -halfHeight);
-
-  const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelSize: Math.min(safeRadius * 0.38, 0.045),
-    bevelThickness: Math.min(safeRadius * 0.5, 0.055),
-    bevelSegments: 3,
-    steps: 1,
-  });
-  geometry.center();
-
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = name;
-  mesh.position.set(...position);
-  parent.add(mesh);
-  addCyanEdges(mesh);
-  return mesh;
-}
-
-function addBoltCircle(parent, center, radius, count, material) {
-  for (let i = 0; i < count; i += 1) {
-    const angle = (i / count) * Math.PI * 2;
-    const bolt = addCylinder(
-      parent,
-      0.035,
-      0.035,
-      0.055,
-      14,
-      material,
-      "machined_bolt",
-      [center[0] + Math.cos(angle) * radius, center[1], center[2] + Math.sin(angle) * radius],
+  if (!enginePartLoadPromises.has(componentId)) {
+    enginePartLoadPromises.set(
+      componentId,
+      loadEnginePartSafely(config).then((part) => {
+        if (part && !part.parent) realisticEngineGroup.add(part);
+        return part;
+      }),
     );
-    bolt.rotation.y = angle;
-  }
-}
-
-function addTurboWheel(parent, position, material) {
-  const wheel = new THREE.Group();
-  wheel.name = "turbo_impeller";
-  wheel.position.set(...position);
-
-  const hub = addCylinder(wheel, 0.08, 0.08, 0.08, 24, material, "impeller_hub");
-  hub.rotation.z = Math.PI / 2;
-
-  for (let i = 0; i < 10; i += 1) {
-    const angle = (i / 10) * Math.PI * 2;
-    const blade = addBox(wheel, [0.028, 0.2, 0.04], material, "impeller_blade", [
-      0,
-      Math.sin(angle) * 0.14,
-      Math.cos(angle) * 0.14,
-    ]);
-    blade.rotation.x = angle;
-    blade.rotation.z = Math.PI / 7;
   }
 
-  parent.add(wheel);
-  return wheel;
+  return enginePartLoadPromises.get(componentId);
 }
 
-function addBox(parent, size, material, name, position = [0, 0, 0]) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
-  mesh.name = name;
-  mesh.position.set(...position);
-  parent.add(mesh);
-  addCyanEdges(mesh);
-  return mesh;
+function loadEnginePartSafely(config) {
+  return new Promise((resolve) => {
+    const filePath = `${MODEL_BASE_PATH}${config.file}`;
+    loader.load(
+      filePath,
+      (gltf) => {
+        const partGroup = new THREE.Group();
+        partGroup.name = config.id;
+        partGroup.position.set(...config.position);
+        partGroup.rotation.set(...config.rotation);
+
+        const model = gltf.scene;
+        model.name = `${config.id}_model`;
+        normalizeLoadedPart(model, config.fitSize);
+        prepareMaterialsForHighlight(model);
+        partGroup.add(model);
+
+        partGroup.userData.basePosition = partGroup.position.clone();
+        partGroup.userData.floatAmplitude = 0.035;
+        partGroup.userData.floatPhase = config.floatPhase ?? 0;
+        partGroup.userData.partLabel = config.label;
+        partGroup.userData.componentId = config.id;
+        partGroup.userData.vehicleLocationIds = config.vehicleLocationIds ?? [];
+        floatingParts.push(partGroup);
+        enginePartRegistry.set(config.id, partGroup);
+
+        addEngineLabel(config);
+        resolve(partGroup);
+      },
+      undefined,
+      (error) => {
+        console.error(`GLB load failed: ${config.file}`, error);
+        resolve(null);
+      },
+    );
+  });
 }
 
-function addCylinder(parent, radiusTop, radiusBottom, height, segments, material, name, position = [0, 0, 0]) {
-  const mesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments),
-    material,
-  );
-  mesh.name = name;
-  mesh.position.set(...position);
-  parent.add(mesh);
-  addCyanEdges(mesh);
-  return mesh;
+function normalizeLoadedPart(model, targetSize) {
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const maxSize = Math.max(size.x, size.y, size.z);
+  const scale = maxSize > 0 ? targetSize / maxSize : 1;
+
+  model.position.sub(center);
+  model.scale.multiplyScalar(scale);
+
+  model.traverse((child) => {
+    if (!child.isMesh) return;
+    child.castShadow = true;
+    child.receiveShadow = true;
+  });
 }
 
-function addTorus(parent, radius, tube, material, name, position = [0, 0, 0]) {
-  const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 18, 54), material);
-  mesh.name = name;
-  mesh.position.set(...position);
-  parent.add(mesh);
-  addCyanEdges(mesh);
-  return mesh;
+function prepareMaterialsForHighlight(model) {
+  model.traverse((child) => {
+    if (!child.isMesh || !child.material) return;
+    const materials = Array.isArray(child.material) ? child.material : [child.material];
+    const clonedMaterials = materials.map((material) => {
+      const cloned = material.clone();
+      cloned.userData.originalEmissive = cloned.emissive?.clone();
+      cloned.userData.originalEmissiveIntensity = cloned.emissiveIntensity ?? 0;
+      cloned.userData.originalColor = cloned.color?.clone();
+      return cloned;
+    });
+    child.material = Array.isArray(child.material) ? clonedMaterials : clonedMaterials[0];
+  });
 }
 
-function addCyanEdges(mesh) {
-  const edges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(mesh.geometry),
-    new THREE.LineBasicMaterial({
-      color: 0x35dcff,
-      transparent: true,
-      opacity: 0.38,
-      depthWrite: false,
-    }),
-  );
-  edges.name = `${mesh.name}_cyan_edges`;
-  mesh.add(edges);
-}
+function scaleRealisticEngineGroupToFit() {
+  realisticEngineGroup.position.set(0, 0, 0);
+  realisticEngineGroup.scale.setScalar(1);
 
-function addConnection(from, to) {
-  const geometry = new THREE.BufferGeometry().setFromPoints([from, to]);
-  const line = new THREE.Line(
-    geometry,
-    new THREE.LineBasicMaterial({
-      color: 0x31c8ff,
-      transparent: true,
-      opacity: 0.2,
-      depthWrite: false,
-    }),
-  );
-  line.name = "exploded_connection_line";
-  b47ExplodedEngine.add(line);
+  const box = new THREE.Box3().setFromObject(realisticEngineGroup);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const maxSize = Math.max(size.x, size.y, size.z);
+  baseEngineScale = maxSize > 0 ? 6.9 / maxSize : 1;
+
+  realisticEngineGroup.position.sub(center.multiplyScalar(baseEngineScale));
+  realisticEngineGroup.scale.setScalar(baseEngineScale);
 }
 
 function createHologramRings() {
+  if (scanRing) return;
+
   const ringMaterial = new THREE.MeshBasicMaterial({
     color: 0x31c8ff,
     transparent: true,
@@ -587,8 +499,8 @@ function createHologramRings() {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.01, 8, 120), ringMaterial.clone());
     ring.name = `hologram_static_ring_${index + 1}`;
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.18 + index * 0.04;
-    b47ExplodedEngine.add(ring);
+    ring.position.y = -3.85 + index * 0.04;
+    realisticEngineGroup.add(ring);
   });
 
   scanRing = new THREE.Mesh(
@@ -602,36 +514,25 @@ function createHologramRings() {
   );
   scanRing.name = "hologram_vertical_scan_ring";
   scanRing.rotation.x = Math.PI / 2;
-  b47ExplodedEngine.add(scanRing);
-
-  for (let y = 0.7; y <= 3.8; y += 0.42) {
-    const line = new THREE.Mesh(
-      new THREE.TorusGeometry(4.9, 0.004, 6, 96),
-      new THREE.MeshBasicMaterial({
-        color: 0x1bb8ff,
-        transparent: true,
-        opacity: 0.075,
-        depthWrite: false,
-      }),
-    );
-    line.name = "hologram_scan_line";
-    line.rotation.x = Math.PI / 2;
-    line.position.y = y;
-    b47ExplodedEngine.add(line);
-  }
+  realisticEngineGroup.add(scanRing);
 }
 
-function addLabel(text, position, width = 0.7) {
-  const label = createTextSprite(text, {
+function addEngineLabel(config) {
+  const offset = config.labelOffset ?? [0, 0.82, 0];
+  const label = createTextSprite(config.label, {
     fill: "rgba(6, 18, 34, 0.7)",
     stroke: "rgba(49, 200, 255, 0.95)",
     text: "#dff8ff",
     fontSize: 34,
   });
-  label.name = `label_${text.toLowerCase().replace(/\s+/g, "_")}`;
-  label.position.set(...position);
-  label.scale.set(width, width * 0.22, 1);
-  b47ExplodedEngine.add(label);
+  label.name = `label_${config.id}`;
+  label.position.set(
+    config.position[0] + offset[0],
+    config.position[1] + offset[1],
+    config.position[2] + offset[2],
+  );
+  label.scale.set(0.86, 0.2, 1);
+  realisticEngineGroup.add(label);
   return label;
 }
 
@@ -666,51 +567,234 @@ function createTextSprite(text, theme) {
   );
 }
 
-function makeDiagnosticMaterial(color, emissive, metalness, roughness) {
-  return new THREE.MeshStandardMaterial({
-    color,
-    emissive,
-    emissiveIntensity: 0.12,
-    metalness,
-    roughness,
+function createVehicleHotspots() {
+  VEHICLE_HOTSPOTS.forEach((hotspot) => {
+    const marker = createVehicleHotspotMarker(hotspot);
+    marker.position.set(...hotspot.position);
+    marker.visible = true;
+    vehicleHotspotGroup.add(marker);
+    vehicleHotspotRegistry.set(hotspot.id, marker);
   });
+  window.__JARVIS_VEHICLE_HOTSPOT_COUNT = VEHICLE_HOTSPOTS.length;
 }
 
-function registerDiagnosticObject(name, object) {
-  // Keep direct handles for fast localization without relying on scene searches.
-  targetRegistry.set(name, object);
-  object.userData.diagnosticTarget = true;
+function createVehicleHotspotMarker(hotspot) {
+  const group = new THREE.Group();
+  group.name = `hotspot_${hotspot.id}`;
+  group.userData.hotspot = hotspot;
+
+  const dot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.075, 24, 24),
+    new THREE.MeshBasicMaterial({ color: NORMAL_MARKER_COLOR, transparent: true, opacity: 0.92 }),
+  );
+  dot.name = "hotspot_dot";
+
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.21, 0.012, 8, 48),
+    new THREE.MeshBasicMaterial({ color: NORMAL_MARKER_COLOR, transparent: true, opacity: 0.72, depthWrite: false }),
+  );
+  halo.name = "hotspot_halo";
+  halo.rotation.x = Math.PI / 2;
+
+  const pin = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.44, 0), new THREE.Vector3(0, 0, 0)]),
+    new THREE.LineBasicMaterial({ color: NORMAL_MARKER_COLOR, transparent: true, opacity: 0.58 }),
+  );
+  pin.name = "hotspot_pin";
+
+  const label = createTextSprite(hotspot.shortLabel ?? hotspot.label, {
+    fill: "rgba(4, 13, 28, 0.76)",
+    stroke: "rgba(49, 200, 255, 0.85)",
+    text: "#dff8ff",
+    fontSize: 30,
+  });
+  label.name = "hotspot_label";
+  label.position.set(0, 0.36, 0);
+  label.scale.set(0.78, 0.18, 1);
+
+  const light = new THREE.PointLight(NORMAL_MARKER_COLOR, 0.55, 1.6);
+  light.name = "hotspot_light";
+
+  group.add(pin, dot, halo, light, label);
+  return group;
 }
 
-function normalizeCode(value) {
-  return value.trim().replace(/\s+/g, " ").toUpperCase();
-}
+function locateQuery(rawQuery) {
+  const normalized = normalizeQuery(rawQuery);
+  const code = normalizeCode(rawQuery);
 
-function locateDiagnosticCode(code) {
-  const data = diagnosticMap[code];
-
-  if (!data) {
-    clearHighlight();
-    setPanelMessage(`No diagnostic target found for "${code}".`, true);
+  if (diagnosticMap[code] || diagnosticTargets[code]) {
+    locateDiagnosticCode(code);
     return;
   }
 
-  const targetNames = diagnosticTargetsByCode[code] ?? [data.targetObject];
-  const targets = targetNames.map((name) => targetRegistry.get(name)).filter(Boolean);
-  console.log("Diagnostic target selected", { code, targetNames });
-  setView("engine");
+  const componentMatches = findComponentMatches(normalized);
+  const hotspotMatches = findVehicleHotspotMatches(normalized);
+
+  if (!componentMatches.length && !hotspotMatches.length) {
+    clearSelection();
+    setPanelMessage(`No localization target found for "${rawQuery}". Try fuse box, DDE, ECU, DPF, fuel pump, battery, A/C compressor, or cam shaft.`, true);
+    return;
+  }
+
+  const component = componentMatches[0] ?? findComponentByHotspot(hotspotMatches[0]);
+  const hotspots = component
+    ? filterVehicleHotspotsForQuery(component, normalized)
+    : hotspotMatches;
+
+  if (component) {
+    locateComponent(component.id, {
+      mode: hotspots.length ? "both" : "component",
+      hotspotIds: hotspots.map((hotspot) => hotspot.id),
+      sourceQuery: rawQuery,
+    });
+    return;
+  }
+
+  setView("vehicle");
+  clearSelection();
+  selectVehicleHotspots(hotspotMatches.map((hotspot) => hotspot.id));
+  focusCameraOnVehicleHotspots(hotspotMatches);
+  renderVehiclePanel(hotspotMatches[0], hotspotMatches, rawQuery);
+}
+
+async function locateDiagnosticCode(code) {
+  const data = diagnosticMap[code] ?? createDiagnosticFallbackData(code);
+  const target = diagnosticTargets[code] ?? {
+    locatorIds: [data.targetObject],
+    componentIds: [],
+    labels: [data.title ?? code],
+  };
+
+  setView(target.vehicleLocationIds?.length ? "both" : "component", { deferEngineLoad: true });
   renderDiagnosticPanel(data);
+  await Promise.all((target.componentIds ?? []).map(ensureEnginePartLoaded));
 
-  if (!targets.length) {
-    setPanelMessage(`Diagnostic target "${data.targetObject}" is not in the 3D model.`, true);
+  const locatorPoints = (target.locatorIds ?? []).map((name) => engineLocators[name]).filter(Boolean);
+  const relatedParts = getRelatedParts(target.componentIds, target.locatorIds);
+
+  if (!locatorPoints.length && !relatedParts.length) {
+    setPanelMessage(`Diagnostic target "${data.targetObject ?? code}" is not in the 3D locator map.`, true);
     return;
   }
 
-  clearHighlight();
-  targets.forEach((target) => highlightObject(target));
-  placeMarker(targets, data, code);
-  focusCameraOn(targets);
-  setPanelMessage(`Localized target objects: ${targetNames.join(", ")}`, false);
+  clearSelection({ keepPanel: true });
+  relatedParts.forEach((part) => highlightObject(part, HIGHLIGHT_COLOR));
+  placeDiagnosticMarkers(locatorPoints, target.labels ?? [data.title ?? code], code);
+
+  if (target.vehicleLocationIds?.length) {
+    selectVehicleHotspots(target.vehicleLocationIds);
+  }
+
+  focusCameraOnEngine(locatorPoints, relatedParts);
+  setPanelMessage(`Localized target objects: ${(target.labels ?? target.locatorIds).join(", ")}`, false);
+}
+
+async function locateComponent(componentId, options = {}) {
+  const component = COMPONENT_MODELS.find((item) => item.id === componentId);
+  if (!component) {
+    setPanelMessage(`Unknown component "${componentId}".`, true);
+    return;
+  }
+
+  const mode = options.mode ?? "both";
+  const hotspotIds = options.hotspotIds ?? component.vehicleLocationIds ?? [];
+  setView(mode, { deferEngineLoad: true });
+  await ensureEnginePartLoaded(component.id);
+
+  clearSelection({ keepPanel: false });
+  activeComponentId = component.id;
+  updateComponentListSelection(component.id);
+
+  const part = enginePartRegistry.get(component.id);
+  if (part) {
+    highlightObject(part, HIGHLIGHT_COLOR);
+  } else {
+    console.warn(`Component GLB not loaded: ${component.file}`);
+    setPanelMessage(`Component model "${component.file}" did not load, but vehicle localization is still available.`, true);
+  }
+
+  const hotspots = hotspotIds
+    .map((id) => VEHICLE_HOTSPOTS.find((hotspot) => hotspot.id === id))
+    .filter(Boolean);
+  selectVehicleHotspots(hotspots.map((hotspot) => hotspot.id));
+
+  if (mode === "vehicle") {
+    focusCameraOnVehicleHotspots(hotspots);
+  } else if (mode === "both" && hotspots.length) {
+    focusCameraOnBoth(part, hotspots);
+  } else if (part) {
+    focusCameraOnEngine([], [part]);
+  }
+
+  renderComponentPanel(component, hotspots, options.sourceQuery);
+}
+
+function findComponentMatches(normalizedQuery) {
+  return COMPONENT_MODELS.map((component) => ({
+    component,
+    score: scoreMatch(normalizedQuery, [component.label, component.id, ...(component.aliases ?? [])]),
+  }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.component);
+}
+
+function findVehicleHotspotMatches(normalizedQuery) {
+  return VEHICLE_HOTSPOTS.map((hotspot) => ({
+    hotspot,
+    score: scoreMatch(normalizedQuery, [hotspot.label, hotspot.shortLabel, hotspot.id, ...(hotspot.aliases ?? [])]),
+  }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.hotspot);
+}
+
+function scoreMatch(query, aliases) {
+  let best = 0;
+  aliases.filter(Boolean).forEach((alias) => {
+    const normalizedAlias = normalizeQuery(alias);
+    if (query === normalizedAlias) best = Math.max(best, 100 + normalizedAlias.length);
+    if (query.includes(normalizedAlias)) best = Math.max(best, 70 + normalizedAlias.length);
+    if (normalizedAlias.includes(query) && query.length >= 3) best = Math.max(best, 40 + query.length);
+  });
+  return best;
+}
+
+function filterVehicleHotspotsForQuery(component, normalizedQuery) {
+  const all = VEHICLE_HOTSPOTS.filter((hotspot) => hotspot.componentIds?.includes(component.id));
+
+  if (component.id !== "fuse_box") return all;
+  if (normalizedQuery.includes("front fuse") || normalizedQuery.includes("front relay")) {
+    return all.filter((hotspot) => ["fuse_relay_13", "fuse_relay_12"].includes(hotspot.id));
+  }
+  if (normalizedQuery.includes("engine fuse") || normalizedQuery.includes("engine relay")) {
+    return all.filter((hotspot) => hotspot.tags?.includes("engine"));
+  }
+  if (normalizedQuery.includes("rear") || normalizedQuery.includes("luggage")) {
+    return all.filter((hotspot) => hotspot.tags?.includes("rear") || hotspot.tags?.includes("luggage"));
+  }
+  return all;
+}
+
+function findComponentByHotspot(hotspot) {
+  if (!hotspot?.componentIds?.length) return null;
+  return COMPONENT_MODELS.find((component) => hotspot.componentIds.includes(component.id)) ?? null;
+}
+
+function getRelatedParts(componentIds = [], locatorIds = []) {
+  const ids = new Set(componentIds);
+  locatorIds.forEach((locatorId) => {
+    if (locatorId.includes("cylinder") && !locatorId.includes("bore")) ids.add("cylinder_head");
+    if (locatorId.includes("bore")) {
+      ids.add("engine_block");
+      ids.add("pistons_crankshaft");
+    }
+    if (locatorId.includes("injector")) ids.add("fuel_rail_injectors");
+    if (locatorId === "turbocharger") ids.add("turbo");
+    if (locatorId === "egr_valve") ids.add("intake_manifold");
+  });
+  return [...ids].map((id) => enginePartRegistry.get(id)).filter(Boolean);
 }
 
 function renderDiagnosticPanel(data) {
@@ -722,6 +806,55 @@ function renderDiagnosticPanel(data) {
   panel.severity.className = `severity ${(data.severity ?? "").toLowerCase()}`;
   renderList(panel.causes, data.causes);
   renderList(panel.checks, data.safeChecks);
+}
+
+function renderComponentPanel(component, hotspots, sourceQuery) {
+  panel.title.textContent = component.label;
+  panel.system.textContent = component.category;
+  panel.component.textContent = component.label;
+  panel.zone.textContent = hotspots.length ? summarizeHotspotAreas(hotspots) : "Engine exploded component view";
+  panel.severity.textContent = "Info";
+  panel.severity.className = "severity";
+  renderList(panel.causes, [component.diagnosticUse]);
+  renderList(
+    panel.checks,
+    hotspots.length
+      ? hotspots.slice(0, 8).map((hotspot) => `${hotspot.shortLabel ?? hotspot.label}: ${hotspot.sourceRef}`)
+      : ["No vehicle marker is linked yet; adjust componentModels.js later."],
+  );
+  const prefix = sourceQuery ? `Search "${sourceQuery}" matched ${component.label}. ` : "";
+  setPanelMessage(`${prefix}${hotspots.length} vehicle hotspot(s) linked.`, false);
+}
+
+function renderVehiclePanel(primaryHotspot, hotspots, sourceQuery) {
+  panel.title.textContent = primaryHotspot.label;
+  panel.system.textContent = primaryHotspot.category;
+  panel.component.textContent = primaryHotspot.componentIds?.join(", ") || "Vehicle location";
+  panel.zone.textContent = summarizeHotspotAreas(hotspots);
+  panel.severity.textContent = "Info";
+  panel.severity.className = "severity";
+  renderList(panel.causes, [`Matched vehicle localization query: ${sourceQuery}`]);
+  renderList(panel.checks, hotspots.slice(0, 8).map((hotspot) => `${hotspot.shortLabel ?? hotspot.label}: ${hotspot.sourceRef}`));
+  setPanelMessage(`${hotspots.length} vehicle hotspot(s) highlighted.`, false);
+}
+
+function createDiagnosticFallbackData(code) {
+  return {
+    title: code,
+    system: "Diagnostic",
+    component: code,
+    zone: "3D locator",
+    severity: "Info",
+    causes: ["Diagnostic code is mapped in the local 3D target table."],
+    safeChecks: ["Inspect highlighted parts and related connectors."],
+  };
+}
+
+function summarizeHotspotAreas(hotspots) {
+  const areas = [...new Set(hotspots.map((hotspot) => hotspot.vehicleArea.replaceAll("_", " ")))];
+  if (!areas.length) return "-";
+  if (areas.length <= 2) return areas.join(", ");
+  return `${areas.slice(0, 2).join(", ")} +${areas.length - 2} more`;
 }
 
 function renderList(element, items = []) {
@@ -738,124 +871,237 @@ function setPanelMessage(message, isError) {
   panel.message.classList.toggle("error", isError);
 }
 
-function highlightObject(object) {
+function highlightObject(object, color) {
   object.traverse((child) => {
     if (!child.isMesh || !child.material) return;
-
-    const originalMaterial = child.material;
-    const clonedMaterial = Array.isArray(originalMaterial)
-      ? originalMaterial.map((material) => material.clone())
-      : originalMaterial.clone();
-
-    child.material = clonedMaterial;
-
-    const materials = Array.isArray(clonedMaterial) ? clonedMaterial : [clonedMaterial];
+    const materials = Array.isArray(child.material) ? child.material : [child.material];
     materials.forEach((material) => {
-      material.color.set(0xff174d);
-      if (material.emissive) material.emissive.set(0xff174d);
-      material.emissiveIntensity = 1.05;
+      const originalEmissive = material.userData.originalEmissive?.clone() ?? material.emissive?.clone();
+      const originalEmissiveIntensity = material.userData.originalEmissiveIntensity ?? material.emissiveIntensity ?? 0;
+      const originalColor = material.userData.originalColor?.clone() ?? material.color?.clone();
+      if (material.color && color) {
+        material.color.lerp(new THREE.Color(color), 0.18);
+      }
+      if (material.emissive) {
+        material.emissive.set(color);
+        material.emissiveIntensity = 0.32;
+      }
       material.userData.selectedPulse = true;
+      highlightedMeshes.push({ material, originalEmissive, originalEmissiveIntensity, originalColor });
     });
-
-    highlightedMeshes.push({ mesh: child, originalMaterial, clonedMaterial });
   });
-  console.log("Highlight applied", object.name);
 }
 
-function clearHighlight() {
+function clearSelection(options = {}) {
   highlightedMeshes.splice(0).forEach((entry) => {
-    const clonedMaterials = Array.isArray(entry.clonedMaterial)
-      ? entry.clonedMaterial
-      : [entry.clonedMaterial];
-
-    clonedMaterials.forEach((material) => material.dispose());
-    entry.mesh.material = entry.originalMaterial;
+    if (entry.material.color && entry.originalColor) {
+      entry.material.color.copy(entry.originalColor);
+    }
+    if (entry.material.emissive && entry.originalEmissive) {
+      entry.material.emissive.copy(entry.originalEmissive);
+    }
+    entry.material.emissiveIntensity = entry.originalEmissiveIntensity;
+    entry.material.userData.selectedPulse = false;
   });
 
-  if (marker) {
-    marker.traverse((child) => {
+  if (diagnosticMarker) {
+    diagnosticMarker.traverse((child) => {
       if (child.material?.map) child.material.map.dispose();
       if (child.material) child.material.dispose();
       if (child.geometry) child.geometry.dispose();
     });
-    marker.removeFromParent();
-    marker = null;
-    markerLabel = null;
+    diagnosticMarker.removeFromParent();
+    diagnosticMarker = null;
+  }
+
+  activeVehicleHotspotIds.clear();
+  updateVehicleHotspotStyles();
+  activeComponentId = null;
+  updateComponentListSelection(null);
+
+  if (!options.keepPanel) {
+    setPanelMessage("", false);
   }
 }
 
-function placeMarker(objects, data, code) {
-  const box = getBoxForObjects(objects);
-  const center = box.getCenter(new THREE.Vector3());
-  const size = box.getSize(new THREE.Vector3());
-  center.y = box.max.y + Math.max(0.48, size.y * 0.5);
+function placeDiagnosticMarkers(locatorPoints, labels, code) {
+  if (!locatorPoints.length) return;
 
-  marker = new THREE.Group();
-  marker.name = "diagnostic_marker";
+  diagnosticMarker = new THREE.Group();
+  diagnosticMarker.name = "diagnostic_marker_group";
 
-  const glow = new THREE.Mesh(
-    new THREE.SphereGeometry(0.14, 32, 32),
-    new THREE.MeshBasicMaterial({ color: 0xff285d, transparent: true, opacity: 0.95 }),
-  );
-  glow.material.userData.markerPulse = true;
-  const halo = new THREE.Mesh(
-    new THREE.TorusGeometry(0.34, 0.02, 12, 56),
-    new THREE.MeshBasicMaterial({ color: 0xff7b9a, transparent: true, opacity: 0.9 }),
-  );
-  halo.rotation.x = Math.PI / 2;
+  locatorPoints.forEach((point, index) => {
+    const marker = new THREE.Group();
+    marker.position.copy(point);
+    marker.position.y += 0.32;
 
-  markerLabel = createTextSprite(`${code} — ${data.title}`, {
-    fill: "rgba(52, 5, 18, 0.78)",
-    stroke: "rgba(255, 51, 95, 0.96)",
-    text: "#fff3f6",
-    fontSize: 31,
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 32, 32),
+      new THREE.MeshBasicMaterial({ color: HIGHLIGHT_COLOR, transparent: true, opacity: 0.94 }),
+    );
+    glow.material.userData.markerPulse = true;
+
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.34, 0.022, 12, 64),
+      new THREE.MeshBasicMaterial({ color: 0xff7b9a, transparent: true, opacity: 0.86 }),
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.material.userData.markerRing = true;
+
+    const label = createTextSprite(`${code} ${labels[index] ?? "Target"}`, {
+      fill: "rgba(52, 5, 18, 0.78)",
+      stroke: "rgba(255, 51, 95, 0.96)",
+      text: "#fff3f6",
+      fontSize: 30,
+    });
+    label.position.set(0, 0.52, 0);
+    label.scale.set(1.35, 0.3, 1);
+
+    const markerLight = new THREE.PointLight(HIGHLIGHT_COLOR, 1.5, 2.4);
+    marker.add(glow, halo, markerLight, label);
+    diagnosticMarker.add(marker);
   });
-  markerLabel.name = "diagnostic_marker_label";
-  markerLabel.position.set(0, 0.52, 0);
-  markerLabel.scale.set(1.8, 0.4, 1);
 
-  const markerLight = new THREE.PointLight(0xff335f, 2.1, 3.2);
-  marker.add(glow, halo, markerLight, markerLabel);
-  b47ExplodedEngine.add(marker);
-  marker.position.copy(b47ExplodedEngine.worldToLocal(center));
+  realisticEngineGroup.add(diagnosticMarker);
+  window.__JARVIS_MARKER_COUNT = locatorPoints.length;
+  window.__JARVIS_P0301_LOWER_BLOCK_TARGET = Boolean(diagnosticTargets.P0301.lowerBlockTarget);
 }
 
-function focusCameraOn(objects) {
-  const box = getBoxForObjects(objects);
-  const center = box.getCenter(new THREE.Vector3());
-  const size = box.getSize(new THREE.Vector3());
-  const distance = Math.max(5.2, Math.max(size.x, size.y, size.z) * 5.1);
-  const offset = new THREE.Vector3(distance * 0.9, distance * 0.58, distance * 0.86);
-  const target = center.clone().add(new THREE.Vector3(0, 0.22, 0));
-
-  cameraTween = {
-    startCamera: camera.position.clone(),
-    endCamera: center.clone().add(offset),
-    startTarget: controls.target.clone(),
-    endTarget: target,
-    progress: 0,
-  };
-  console.log("Camera focused", objects.map((object) => object.name));
+function selectVehicleHotspots(ids) {
+  ids.forEach((id) => activeVehicleHotspotIds.add(id));
+  updateVehicleHotspotStyles();
 }
 
-function getBoxForObjects(objects) {
+function updateVehicleHotspotStyles() {
+  window.__JARVIS_ACTIVE_VEHICLE_HOTSPOTS = activeVehicleHotspotIds.size;
+  vehicleHotspotRegistry.forEach((marker, id) => {
+    const selected = activeVehicleHotspotIds.has(id);
+    const color = selected ? HIGHLIGHT_COLOR : NORMAL_MARKER_COLOR;
+
+    marker.traverse((child) => {
+      if (child.material?.color) child.material.color.set(color);
+      if (child.isPointLight) child.color.set(color);
+      if (child.name === "hotspot_dot" || child.name === "hotspot_halo") {
+        child.material.opacity = selected ? 0.98 : 0.64;
+        child.material.userData.vehiclePulse = selected;
+      }
+      if (child.name === "hotspot_label") {
+        child.visible = selected || activeView === "vehicle";
+        child.scale.set(selected ? 1.0 : 0.78, selected ? 0.23 : 0.18, 1);
+      }
+    });
+  });
+}
+
+function focusCameraOnEngine(locatorPoints, relatedParts = []) {
+  const points = locatorPoints.length ? locatorPoints : getLocalCentersForObjects(relatedParts, realisticEngineGroup);
+  const center = getCenterForPoints(points);
   const box = new THREE.Box3();
-  objects.forEach((object) => box.expandByObject(object));
-  return box;
+  relatedParts.forEach((object) => box.expandByObject(object));
+  const size = box.isEmpty() ? new THREE.Vector3(1, 1, 1) : box.getSize(new THREE.Vector3());
+  const worldCenter = realisticEngineGroup.localToWorld(center.clone());
+  const distance = Math.max(4.8, Math.max(size.x, size.y, size.z) * 3.4);
+  const offset = new THREE.Vector3(distance * 0.78, distance * 0.46, distance * 0.76);
+
+  moveCameraTo(worldCenter.clone().add(offset), worldCenter.clone().add(new THREE.Vector3(0, 0.18, 0)));
 }
 
-function setView(view) {
-  activeView = view;
-  fullX5Group.visible = view === "full";
-  b47ExplodedEngine.visible = view === "engine";
-  fullViewBtn.classList.toggle("active", view === "full");
-  engineViewBtn.classList.toggle("active", view === "engine");
-  activeViewLabel.textContent = view === "full" ? "Full X5 View" : "Engine Diagnostic View";
+function focusCameraOnVehicleHotspots(hotspots) {
+  const points = hotspots.map((hotspot) => new THREE.Vector3(...hotspot.position));
+  if (!points.length) {
+    moveCameraTo(new THREE.Vector3(5.6, 5.2, 6.6), fullX5Group.position.clone());
+    return;
+  }
+  const localCenter = getCenterForPoints(points);
+  const worldCenter = fullX5Group.localToWorld(localCenter.clone());
+  const distance = points.length > 4 ? 7.2 : 4.4;
+  moveCameraTo(
+    worldCenter.clone().add(new THREE.Vector3(0.65, distance, distance * 0.18)),
+    worldCenter.clone().add(new THREE.Vector3(0, 0.12, 0)),
+  );
+}
 
-  if (view === "full") {
-    moveCameraTo(new THREE.Vector3(6.2, 3.8, 7.2), new THREE.Vector3(0, 1.1, 0));
+function focusCameraOnBoth(part, hotspots) {
+  const centers = [];
+  if (part) {
+    centers.push(getObjectWorldCenter(part));
+  }
+  hotspots.forEach((hotspot) => {
+    centers.push(fullX5Group.localToWorld(new THREE.Vector3(...hotspot.position)));
+  });
+  const worldCenter = getCenterForPoints(centers);
+  moveCameraTo(worldCenter.clone().add(new THREE.Vector3(5.8, 4.2, 6.8)), worldCenter);
+}
+
+function getLocalCentersForObjects(objects, localGroup) {
+  return objects.map((object) => {
+    const worldCenter = getObjectWorldCenter(object);
+    return localGroup.worldToLocal(worldCenter);
+  });
+}
+
+function getObjectWorldCenter(object) {
+  const box = new THREE.Box3().setFromObject(object);
+  if (box.isEmpty()) return object.getWorldPosition(new THREE.Vector3());
+  return box.getCenter(new THREE.Vector3());
+}
+
+function getCenterForPoints(points) {
+  const center = new THREE.Vector3();
+  points.forEach((point) => center.add(point));
+  return center.multiplyScalar(1 / Math.max(points.length, 1));
+}
+
+function setView(view, options = {}) {
+  activeView = view;
+  const showVehicle = view === "vehicle" || view === "both";
+  const showEngine = view === "component" || view === "both";
+
+  fullX5Group.visible = showVehicle;
+  realisticEngineGroup.visible = showEngine;
+  vehicleViewBtn?.classList.toggle("active", view === "vehicle");
+  componentViewBtn?.classList.toggle("active", view === "component");
+  bothViewBtn?.classList.toggle("active", view === "both");
+
+  activeViewLabel.textContent =
+    view === "vehicle" ? "Vehicle Localization" : view === "component" ? "Component View" : "Component + Vehicle";
+
+  applyGroupLayout();
+
+  if (showVehicle && !vehicleLoaded) {
+    loadingBanner.classList.remove("hidden");
+    loadingBanner.textContent = "Loading BMW X5 vehicle model...";
+    loadVehicleModel();
+  } else if (showEngine && !engineLoaded && !options.deferEngineLoad) {
+    loadingBanner.classList.remove("hidden");
+    loadingBanner.textContent = "Loading realistic B47 engine parts...";
+    ensureRealisticEnginePartsLoaded();
   } else {
-    moveCameraTo(new THREE.Vector3(7.4, 4.45, 8.1), new THREE.Vector3(0.9, 1.75, 0.15));
+    loadingBanner.classList.add("hidden");
+  }
+
+  if (view === "vehicle") {
+    moveCameraTo(new THREE.Vector3(5.6, 5.2, 6.6), new THREE.Vector3(0, 0.75, 0));
+  } else if (view === "component") {
+    moveCameraTo(new THREE.Vector3(6.8, 3.8, 8.2), new THREE.Vector3(0, -0.35, 0));
+  } else {
+    moveCameraTo(new THREE.Vector3(7.8, 4.8, 9.0), new THREE.Vector3(0, 0.25, 0));
+  }
+
+  updateVehicleHotspotStyles();
+}
+
+function applyGroupLayout() {
+  if (activeView === "both") {
+    fullX5Group.position.set(-4.2, 0, 0);
+    fullX5Group.scale.setScalar(0.78);
+    realisticEngineGroup.position.x = 4.2;
+    realisticEngineGroup.scale.setScalar(baseEngineScale * 0.78);
+  } else {
+    fullX5Group.position.set(0, 0, 0);
+    fullX5Group.scale.setScalar(1);
+    realisticEngineGroup.position.x = 0;
+    realisticEngineGroup.scale.setScalar(baseEngineScale);
   }
 }
 
@@ -870,10 +1116,27 @@ function moveCameraTo(position, target) {
 }
 
 function resetActiveView() {
-  if (activeView === "engine") {
-    b47ExplodedEngine.rotation.y = 0;
+  if (activeView === "component") {
+    realisticEngineGroup.rotation.y = 0;
   }
+  clearSelection();
   setView(activeView);
+}
+
+function normalizeQuery(value) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9/]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeCode(value) {
+  const normalized = value.trim().replace(/\s+/g, " ").toUpperCase();
+  if (normalized === "ECU" || normalized === "ENGINE ECU" || normalized === "DIESEL ECU") return "DDE";
+  return normalized;
 }
 
 function updateCameraTween() {
@@ -900,45 +1163,52 @@ function resizeRenderer() {
   camera.updateProjectionMatrix();
 }
 
-function updateHologramAnimation(time) {
-  if (activeView !== "engine") return;
+function updateAnimation(time) {
+  if (activeView === "component" || activeView === "both") {
+    realisticEngineGroup.rotation.y += activeView === "component" ? 0.00065 : 0.00032;
 
-  b47ExplodedEngine.rotation.y += 0.00075;
+    floatingParts.forEach((part) => {
+      const base = part.userData.basePosition;
+      const amplitude = part.userData.floatAmplitude ?? 0.03;
+      const phase = part.userData.floatPhase ?? 0;
+      part.position.y = base.y + Math.sin(time * 0.0012 + phase) * amplitude;
+    });
 
-  floatingParts.forEach((part) => {
-    const base = part.userData.basePosition;
-    const amplitude = part.userData.floatAmplitude ?? 0.03;
-    const phase = part.userData.floatPhase ?? 0;
-    part.position.y = base.y + Math.sin(time * 0.0012 + phase) * amplitude;
-  });
-
-  if (scanRing) {
-    const cycle = (time * 0.00018) % 1;
-    scanRing.position.y = 0.22 + cycle * 4.15;
-    scanRing.material.opacity = 0.24 + Math.sin(time * 0.004) * 0.14;
+    if (scanRing) {
+      const cycle = (time * 0.00018) % 1;
+      scanRing.position.y = -3.8 + cycle * 7.1;
+      scanRing.material.opacity = 0.24 + Math.sin(time * 0.004) * 0.14;
+    }
   }
 
   highlightedMeshes.forEach((entry) => {
-    const materials = Array.isArray(entry.clonedMaterial)
-      ? entry.clonedMaterial
-      : [entry.clonedMaterial];
-    materials.forEach((material) => {
-      if (material.userData.selectedPulse) {
-        material.emissiveIntensity = 0.78 + Math.sin(time * 0.007) * 0.32;
-      }
-    });
+    if (entry.material.userData.selectedPulse) {
+      entry.material.emissiveIntensity = 0.22 + Math.sin(time * 0.007) * 0.12;
+    }
   });
 
-  if (marker) {
-    marker.rotation.y += 0.035;
-    marker.position.y += Math.sin(time * 0.006) * 0.0018;
-    marker.traverse((child) => {
+  if (diagnosticMarker) {
+    diagnosticMarker.traverse((child) => {
       if (child.material?.userData.markerPulse) {
         child.material.opacity = 0.72 + Math.sin(time * 0.0075) * 0.23;
         child.scale.setScalar(0.9 + Math.sin(time * 0.0075) * 0.16);
       }
+      if (child.material?.userData.markerRing) {
+        child.scale.setScalar(1 + Math.sin(time * 0.006) * 0.12);
+      }
     });
   }
+
+  vehicleHotspotRegistry.forEach((marker, id) => {
+    const selected = activeVehicleHotspotIds.has(id);
+    marker.traverse((child) => {
+      if (child.material?.userData.vehiclePulse) {
+        const pulse = Math.sin(time * 0.007);
+        child.material.opacity = selected ? 0.78 + pulse * 0.2 : 0.62;
+        child.scale.setScalar(selected ? 1.12 + pulse * 0.16 : 1);
+      }
+    });
+  });
 }
 
 function animate() {
@@ -946,7 +1216,7 @@ function animate() {
   const time = performance.now();
 
   updateCameraTween();
-  updateHologramAnimation(time);
+  updateAnimation(time);
   controls.update();
   renderer.render(scene, camera);
 }

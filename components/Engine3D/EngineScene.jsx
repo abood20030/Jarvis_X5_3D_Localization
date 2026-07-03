@@ -16,104 +16,20 @@ import EngineLabels from "./EngineLabels";
 import HologramBackground from "./HologramBackground";
 import LoadingScreen from "./LoadingScreen";
 import styles from "./EngineScene.module.css";
+import { COMPONENT_MODELS } from "../../data/componentModels.js";
 
 const CAMERA_HOME = {
   position: new THREE.Vector3(6.8, 3.8, 8.2),
   target: new THREE.Vector3(0, -0.35, 0)
 };
 
-export const ENGINE_PARTS = [
-  {
-    name: "Airbox",
-    file: "/models/engine/airbox.glb",
-    position: [-4.2, 2.2, 0],
-    rotation: [0, 0.25, 0],
-    scale: 1,
-    fitSize: 1.35,
-    labelOffset: [0, 0.9, 0]
-  },
-  {
-    name: "Intake Manifold",
-    file: "/models/engine/intake_manifold.glb",
-    position: [0, 2.5, 0],
-    rotation: [0, 0, 0],
-    scale: 1,
-    fitSize: 1.55,
-    labelOffset: [0, 0.92, 0]
-  },
-  {
-    name: "Fuel Rail & Injectors",
-    file: "/models/engine/fuel_rail_injectors.glb",
-    position: [0, 1.35, 0.15],
-    rotation: [0, 0, 0],
-    scale: 1,
-    fitSize: 1.35,
-    labelOffset: [0, 0.78, 0.1]
-  },
-  {
-    name: "Turbocharger",
-    file: "/models/engine/turbo.glb",
-    position: [-4.2, 0.3, 0],
-    rotation: [0, 0.35, 0],
-    scale: 1,
-    fitSize: 1.28,
-    labelOffset: [0, 0.82, 0]
-  },
-  {
-    name: "Cylinder Head",
-    file: "/models/engine/cylinder_head.glb",
-    position: [0, 0.25, 0],
-    rotation: [0, 0, 0],
-    scale: 1,
-    fitSize: 1.75,
-    labelOffset: [0, 0.92, 0]
-  },
-  {
-    name: "Head Gasket",
-    file: "/models/engine/head_gasket.glb",
-    position: [0, -0.75, 0],
-    rotation: [0, 0, 0],
-    scale: 1,
-    fitSize: 1.5,
-    labelOffset: [1.35, 0.42, 0]
-  },
-  {
-    name: "Engine Block",
-    file: "/models/engine/engine_block.glb",
-    position: [0, -1.65, 0],
-    rotation: [0, 0, 0],
-    scale: 1,
-    fitSize: 2.05,
-    labelOffset: [0, 1.08, 0]
-  },
-  {
-    name: "Pistons & Crankshaft",
-    file: "/models/engine/pistons_crankshaft.glb",
-    position: [0, -3.0, 0],
-    rotation: [0, 0, 0],
-    scale: 1,
-    fitSize: 1.7,
-    labelOffset: [0, -0.92, 0]
-  },
-  {
-    name: "Timing Chain",
-    file: "/models/engine/timing_chain.glb",
-    position: [3.8, 0.2, 0],
-    rotation: [0, -0.25, 0],
-    scale: 1,
-    fitSize: 1.55,
-    labelOffset: [0, 0.9, 0]
-  },
-  {
-    name: "Alternator",
-    file: "/models/engine/alternator.glb",
-    position: [4.0, -1.9, 0],
-    rotation: [0, -0.35, 0],
-    scale: 1,
-    fitSize: 1.25,
-    labelOffset: [0, 0.8, 0]
-  }
-];
+export const ENGINE_PARTS = COMPONENT_MODELS.map((part) => ({
+  ...part,
+  name: part.label,
+  file: `/models/engine/${part.file}`,
+  scale: part.scale ?? 1,
+  labelOffset: part.labelOffset ?? [0, 0.82, 0]
+}));
 
 if (typeof window !== "undefined") {
   // These GLBs are large. If runtime loading becomes slow, compress copies with
